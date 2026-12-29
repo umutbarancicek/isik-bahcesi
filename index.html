@@ -371,14 +371,14 @@ const test=location.hash=='#deneme';
 let day=-1,N=0,shown=Math.floor((Date.now()-EPOCH)/864e5),wasLive=prog()!=null,cur,solid=0;
 function show(d,b){day=d;cur=flowerAt(d);buket=cur.sh!='kokina'&&(b===undefined?d==1:b);$('bq').hidden=cur.sh=='kokina';$('bq').setAttribute('aria-pressed',buket);build(cur,d);N=D.length/13;solid=N-1500;gl.bufferData(34962,new Float32Array(D),35044);
 $('name').textContent=cur.n.toLocaleUpperCase('tr');$('mean').textContent='Anlamı: '+cur.m;$('smell').textContent='Kokusu: '+(cur.s||SH[cur.sh][1])}
-const replay=skip=>{mode='fast';start=performance.now()-(skip?3000:0)};
+const replay=skip=>{mode='fast';start=performance.now()};
 function open(d){show(d);if(d==today()&&prog()!=null)mode='live';else replay(false)}
 open(test?0:today());
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function frame(now){requestAnimationFrame(frame);const dpr=Math.min(2,devicePixelRatio||1),w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);
 if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);
 {const n=Math.floor((Date.now()-EPOCH)/864e5),l=prog()!=null;if(n!=shown||l!=wasLive){const done=wasLive&&!l;shown=n;wasLive=l;open(today());if(done)start=performance.now()-1e9}}
-if(mode=='live')g=prog()??1;else {const e=(now-start)/1000;g=still||e<3?1:Math.min(1,.12+.88*(e-3)/18)}
+if(mode=='live')g=prog()??1;else {const e=Math.max(0,now-start)/1000;g=Math.min(1,.07+.93*e/20)}
 if(idle&&!still)yaw+=.0022;
 const b=(now-burst)/3200,sc=b>0&&b<1?Math.pow(Math.sin(Math.PI*Math.pow(b,.6)),2):0;
 gl.clearColor(0,0,0,1);gl.clear(16640);
