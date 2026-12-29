@@ -1,0 +1,417 @@
+<title>Işık bahçesi</title>
+<meta name="claude:search" content="Her gün 11'de açan, binlerce parlayan noktadan oluşan üç boyutlu çiçek. Çiçek döndürülür, dağıtılır, basılı tutulunca açılır; geçmiş günler gökyüzünde yıldız olarak saklanır.">
+<title>Işık bahçesi</title>
+<meta name="claude:search" content="Her gün 11'de açan, binlerce parlayan noktadan oluşan üç boyutlu çiçek. Çiçek döndürülür, dağıtılır, basılı tutulunca açılır; geçmiş günler gökyüzünde yıldız olarak saklanır.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap">
+<style>
+/* siyah sahne, altında tek söz */
+:root{--bg:#000;--fg:#f8e8ee;--mut:#8d7a83;--line:#33232b;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif;text-align:center}
+main{max-width:640px;margin:auto;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;width:100%;aspect-ratio:4/5;max-height:64vh;display:block;touch-action:none;cursor:grab}
+#q{font:italic 500 1.55rem/1.3 'Cormorant Garamond',Georgia,serif;min-height:2.6em;margin:8px 0}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button[aria-pressed="true"]{background:var(--fg);color:#000}button{font:14px system-ui,sans-serif;background:none;color:var(--fg);border:1px solid var(--line);border-radius:20px;padding:7px 14px;cursor:pointer}
+#t,#sig{color:var(--mut);font-variant-numeric:tabular-nums}#sig{font:italic 500 1.05rem 'Cormorant Garamond',Georgia,serif;opacity:.8}
+#name{margin:4px 0 0;color:var(--mut);letter-spacing:.08em}
+#stage{position:relative}#sky{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#151a3a,#000 75%);border-radius:12px}
+#sky p{margin:14px;color:var(--mut)}
+.star{position:absolute;transform:translate(-50%,-50%);width:36px;height:36px;border:0;padding:0;background:none;font-size:22px;text-shadow:0 0 10px currentColor}
+#story{border-top:1px solid var(--line);margin-top:10px;padding-top:4px}
+</style>
+<main>
+<div id="stage"><canvas id="c" aria-label="Noktalardan oluşan çiçek"></canvas><div id="sky" hidden></div></div>
+<p id="name"></p>
+<p id="q" aria-live="polite"></p>
+<div class="row"><button id="re">Yeniden büyüsün</button><button id="bq" aria-pressed="false">Buket</button><button id="hs">Hikâyesi</button><button id="gk">Gökyüzü bahçesi</button><button id="nx" hidden>Sonraki (deneme)</button></div>
+<div id="story" hidden><p id="mean"></p><p id="smell"></p></div>
+<p id="t"></p>
+<p id="sig">E. için</p>
+</main>
+<script>
+const $=id=>document.getElementById(id),cv=$('c'),gl=cv.getContext('webgl');
+
+// şekiller: [ad, koku, parçacık hızı, salınım]
+const SH={gul:['Gül','Derin, kadifemsi, hafif baharatlı.',.8,.12],papatya:['Papatya','Taze ot ve hafif bal.',1.5,.08],lale:['Lale','Hafif, serin ve yeşil.',.5,.2],nergis:['Nergis','Yoğun, tatlı ve serin.',.9,.1],nilufer:['Nilüfer','Su gibi duru, hafif tatlı.',.4,.3],dalya:['Dalya','Belli belirsiz, topraksı.',1,.15],gelincik:['Gelincik','Neredeyse kokusuz, kır havası gibi.',1.2,.25],anemon:['Anemon','İnce, taze bir rüzgâr gibi.',1.1,.3],zambak:['Zambak','Güçlü ve büyüleyici.',.6,.12],kasim:['Kasımpatı','Keskin, sonbahar gibi.',.7,.18],kozmos:['Kozmos','Hafif, vanilyaya yakın.',1.3,.22],
+orkide:['Orkide','Çok hafif, pudramsı.',.5,.14],aycicegi:['Ayçiçeği','Sıcak, fındıksı.',.9,.08],sakayik:['Şakayık','Gül gibi, daha taze.',.6,.16],karanfil:['Karanfil','Baharatlı, karanfil tanesi gibi.',.9,.14],ortanca:['Ortanca','Yağmur sonrası gibi serin.',.5,.22],lavanta:['Lavanta','Sakinleştirici ve temiz.',1.1,.28],sumbul:['Sümbül','Yoğun ve tatlı.',.8,.15],manolya:['Manolya','Limonumsu ve kremsi.',.4,.2],kiraz:['Kiraz çiçeği','Hafif, bademsi.',1.4,.35],menekse:['Menekşe','Pudralı ve tatlı.',.8,.12],susen:['Süsen','İnce, topraksı bir tatlılık.',.7,.2],unutma:['Unutma beni','Belli belirsiz, çayır gibi.',1.2,.18],begonvil:['Begonvil','Neredeyse kokusuz, yaz gibi.',1.3,.3],hibiskus:['Hibiskus','Hafif, meyvemsi.',.7,.2],kamelya:['Kamelya','Sessiz, neredeyse kokusuz.',.5,.1],kardelen:['Kardelen','Soğuk ve temiz, bala yakın.',.6,.15],cigdem:['Çiğdem','Hafif bal kokusu.',.8,.1],leylak:['Leylak','Bahar akşamı gibi.',.9,.2],yasemin:['Yasemin','Gece derinleşen tatlı bir koku.',.6,.25],gala:['Gala','Zarif ve belli belirsiz.',.4,.12],sardunya:['Sardunya','Yeşil, hafif limonlu.',1,.14],kadife:['Kadife çiçeği','Keskin ve otsu.',1,.1],gerbera:['Gerbera','Hafif ve otsu.',1.1,.1],ranunkulus:['Ranunkulus','Taze, hafif tatlı.',.7,.12],carkifelek:['Çarkıfelek','Meyvemsi ve egzotik.',.8,.2],cennet:['Cennet kuşu','Belli belirsiz, tropik.',.6,.15],flamingo:['Flamingo çiçeği','Neredeyse kokusuz.',.5,.1],frangipani:['Frangipani','Yaz akşamı gibi, kremsi.',.6,.2],kupe:['Küpe çiçeği','Çok hafif.',.9,.3],karahindiba:['Karahindiba','Çayır ve güneş.',1.4,.4],salkim:['Mor salkım','Ballı ve yoğun.',.8,.3],zinya:['Zinya','Hafif, yeşil.',1,.12],akasma:['Akasma','Bademsi ve ince.',.8,.2],protea:['Protea','Balımsı, odunsu.',.5,.1],glayol:['Glayöl','Serin ve hafif.',.7,.12],kokina:['Kokina','Çam ve kış havası.',.5,.15],hayal:['Hayal çiçeği','',.8,.2],acelya:['Açelya','Tatlı ve hafif.',1,.18],gardenya:['Gardenya','Kremsi ve çok yoğun.',.4,.1]};
+const C={kirmizi:['Kırmızı','#4d0014','#ff3b5c'],pembe:['Pembe','#4d001f','#ff6bb8'],beyaz:['Beyaz','#5a6078','#ffffff'],sari:['Sarı','#6b3a00','#ffe14a'],seftali:['Şeftali','#6b1f1a','#ffb088'],mor:['Mor','#24004d','#b675ff'],mavi:['Mavi','#001a55','#5fb4ff'],turuncu:['Turuncu','#5a1500','#ff8a2a'],bordo:['Bordo','#24000c','#c01850'],bronz:['Bronz','#3d1a00','#e09a4a'],lila:['Lila','#3a2a5c','#d6b8ff']};
+const L=`kokina kirmizi|Yeni yılda şans ve bereket.|Yeni yıla dair ilk dileğim sensin.
+gul kirmizi|Tutkulu sevgi.|Sevmek, her gün yeniden seçmektir.
+karahindiba beyaz|Dilek.|Üfle ve bir dilek tut, benimki belli.
+menekse beyaz|Masum umut.|İçimde temiz bir umut var.
+salkim mor|Hoş geldin.|Kapım da kalbim de sana açık.
+orkide mor|Saygı ve hayranlık.|Seni tanıdıkça hayranlığım büyüyor.
+carkifelek mor|İnanç.|Bize inanmak en kolayı.
+kasim mor|İyi dilek.|Bugünün sana iyi davransın.
+cennet turuncu|Özgürlük ve neşe.|Uçmak istersen gökyüzün olurum.
+dalya mor|Zarafet.|Zarafet, fark edilmeyi beklemez.
+flamingo kirmizi|Misafirperverlik.|İçim sana hep yer ayırır.
+sakayik kirmizi|Derin tutku.|İçimdeki en gür renk sensin.
+gerbera turuncu|Yaşama sevinci.|Seninle günler daha canlı.
+orkide pembe|Hayranlık.|Sana bakmak hiç eskimiyor.
+ranunkulus pembe|Büyüleyicilik.|Kat kat güzelsin, her gün bir katını görüyorum.
+sardunya kirmizi|Huzurlu ev.|Ev dediğim yer yanın.
+frangipani beyaz|Sıcak karşılama.|Yazı yanında getiriyorsun.
+dalya beyaz|Yeni başlangıç.|Her başlangıçta yine sen.
+kupe pembe|Zarif sevgi.|Kulağına küçük bir şey fısıldamak isterim.
+kardelen beyaz|Umut.|En soğuk günde bile sana açarım.
+protea pembe|Dönüşüm ve cesaret.|Sen bana cesaret veriyorsun.
+sumbul mavi|Süreklilik.|Bugün de dün gibi, yine sen.
+akasma mor|Zekâ ve ustalık.|Aklına da hayranım.
+kamelya beyaz|Bekleyiş.|Seni beklemek bile güzel.
+glayol kirmizi|Güçlü karakter.|Dik duruşunu seviyorum.
+anemon beyaz|İçten bağlılık.|Rüzgâr nereden eserse essin, yönüm belli.
+zinya pembe|Uzaktaki dostu anmak.|Uzak diye bir yer yok sana.
+ortanca pembe|İçten duygular.|Kalabalık hislerim var, hepsi sana.
+gerbera pembe|Hayranlık.|Sana bakınca yüzüm kendiliğinden gülüyor.
+kiraz pembe|Anın kıymeti.|Bu anı seninle yaşamak isterdim.
+karahindiba sari|Güneşli umut.|Küçük bir ışık yeter bize.
+nilufer pembe|Dinginlik.|Yanında her şey biraz daha sakin.
+salkim beyaz|Uzun sevda.|Ağır ağır büyüyen, kolay solmaz.
+begonvil turuncu|Yaz neşesi.|Sen kışın ortasında yaz gibisin.
+flamingo pembe|Tutku.|Kalbimin biçimi sana benziyor.
+acelya pembe|Kendine iyi bak.|Kendine iyi bak, bana lazımsın.
+ranunkulus turuncu|Cazibe.|Her halin ayrı çekiyor beni.
+susen sari|Tutku.|Gözlerin aklımdan gitmiyor.
+frangipani pembe|Yeni yaşam.|Seninle yeniden başlamak kolay.
+nilufer mor|Derin düşünce.|Seni düşünmek, en sevdiğim dalgınlık.
+carkifelek mavi|Huzur.|Fırtınamın durduğu yer sensin.
+lale sari|Neşe ve mutluluk.|Mutluluk bazen sapsarı gelir.
+glayol pembe|Hatırlama.|İlk konuşmamız hâlâ kulağımda.
+acelya beyaz|İlk sevda.|Kalbim sende acemi.
+zinya turuncu|Kalıcı bağ.|Bu bağ solmasın.
+unutma mavi|Unutulmamak.|Nerede olursan ol, aklımdasın.
+kupe mor|İncelik.|İnceliklerin aklımda birikiyor.
+kasim bronz|Vefa.|Kalmayı seçen şeyler en güzelidir.
+gerbera kirmizi|Sevinç.|Adını görünce içim kıpır kıpır.
+nergis beyaz|Güzellik.|Güzelliğin en çok farkında olmadığın anlarda.
+kadife turuncu|Sıcak hatıra.|Seninle geçen her an içimi ısıtıyor.
+zambak turuncu|Cesaret.|Sevmek biraz da cesaret ister.
+dalya pembe|Nezaket.|Nazik kalbine iyi bak.
+kozmos bordo|Derin sevgi.|Derinde, sessiz ve sürekli.
+gelincik kirmizi|Narin güzellik.|En ince şeyler en çok iz bırakır.
+kamelya pembe|Özlem.|Özlemek de sevmenin bir yolu.
+lale pembe|Şefkat.|Yorulduğunda dinleneceğin yer olayım.
+lavanta mor|Sakinlik.|Sesin en sakin yerim.
+kasim sari|Uzun ömürlü dostluk.|Yıllar geçsin, bu his kalsın.
+karanfil kirmizi|Derin sevgi.|Kalbim adını ezbere biliyor.
+kozmos pembe|Uyum.|Dağınık günlerim sende yerini buluyor.
+cigdem sari|Sevinç.|Adını duyunca gülümsüyorum.
+leylak lila|İlk aşk.|İlk günkü heyecan hâlâ burada.
+karanfil beyaz|Temiz sevgi.|Seni olduğun gibi seviyorum.
+nilufer beyaz|Arınma.|Her sabah yeni bir sayfa.
+zambak beyaz|Saflık.|Bazı güzellikler anlatılmaz, yalnızca hissedilir.
+anemon mor|Sabır.|Güzel şeyler zamanını bilir.
+lavanta lila|Sadakat.|Ağır ağır, ama hiç vazgeçmeden.
+sardunya beyaz|İyi niyet.|Günün yumuşacık geçsin.
+aycicegi sari|Bağlılık.|Yüzümü hep sana dönüyorum.
+zambak sari|Minnettarlık.|Hayatıma ışık gibi girdin.
+dalya turuncu|İçtenlik.|İçimde sana ayrılmış sıcak bir yer var.
+gardenya beyaz|Gizli sevgi.|Söylemediklerim bu çiçekte saklı.
+gul pembe|Zarafet ve teşekkür.|Varlığın bile teşekkür sebebi.
+acelya kirmizi|Ölçülü tutku.|Az söylüyorum, çok hissediyorum.
+gala beyaz|Hayran olunan güzellik.|Sade halin en güzel halin.
+susen mor|Güzel haber.|Sen güzel haberlerin en güzelisin.
+orkide beyaz|Zarafet.|Zarafetin sessiz bir hali var, sende gördüm.
+papatya pembe|İncelik.|Küçük şeyleri seninle büyütmek isterim.
+begonvil mor|Tutkulu bağ.|Sana doğru tırmanan bir yanım var.
+zambak pembe|Şefkat.|İyi ki dediğim şeylerin başındasın.
+yasemin beyaz|Zarif sevgi.|Geceleri en çok sen geliyorsun aklıma.
+ortanca beyaz|Minnet.|Yanımda olduğun her an için teşekkürler.
+papatya sari|Neşe.|Bugün gülüşün aklıma düştü.
+sardunya pembe|İçten yakınlık.|Yanında kendim olabiliyorum.
+lale kirmizi|Aşk ilanı.|Söylemesem de her halimden belli.
+sakayik pembe|Mutlu aşk.|Mutluluğun adını koysam sana benzerdi.
+susen mavi|Güven.|Sana güvenmek kendimi evde hissettiriyor.
+kasim beyaz|Sadakat.|Sözüm küçük, niyetim uzun.
+lale mor|Asalet ve hayranlık.|Sana bakınca acele etmeyi unutuyorum.
+begonvil pembe|Coşkulu sevgi.|Sevincim duvarlardan taşıyor.
+kiraz beyaz|Yeni başlangıç.|Baharı beklemeden içim açtı.
+gala mor|Tutkulu hayranlık.|Sana her seferinde yeniden hayran oluyorum.
+sumbul pembe|Oyunbaz neşe.|Seninle gülmeyi özlüyorum.
+manolya pembe|Gençlik ve tazelik.|Seninle her şey ilk kez gibi.
+unutma pembe|Hatıra.|En güzel hatıralarım seninle başlasın.
+yasemin sari|İncelik.|İnce düşünüşün beni hep şaşırtıyor.
+gul seftali|Minnet.|Bana iyi gelen her şeye benziyorsun.
+anemon mavi|Beklenti.|Beklemeye değen şeyler vardır.
+manolya beyaz|Asalet.|Duruşun bile bir şiir.
+menekse sari|Küçük sevinç.|Küçük bir mesajın günümü değiştiriyor.
+gul sari|Dostluk ve sıcaklık.|Önce dostumsun, iyi ki.
+dalya kirmizi|Güçlü bağ.|Aynı gökyüzü yeter bana.
+hibiskus sari|Şans.|Sana rastlamak en büyük şansım.
+aycicegi turuncu|Coşku.|Seninle en sıradan gün bile parlıyor.
+menekse mor|Sadık sevgi.|Gösterişsiz ama her gün orada.
+karanfil pembe|Unutulmazlık.|Bazı anlar hiç solmuyor.
+cigdem beyaz|Tazelik.|Her gün seni yeniden keşfediyorum.
+gala sari|Minnettar neşe.|Gülüşün odayı aydınlatıyor.
+sakayik beyaz|Saf dilek.|Senin için dilediğim tek şey iyilik.
+papatya beyaz|Masumiyet ve temiz sevgi.|Sade olan şeyler en uzun akılda kalır.
+cigdem mor|Neşeli başlangıç.|Seninle başlayan sabahları seviyorum.
+hibiskus pembe|Narinlik.|Seni incitmeden sevmek istiyorum.
+sumbul mor|Af dileme.|Kırdığım bir yer varsa onarmak isterim.
+kamelya kirmizi|Kalpte alev.|İçimdeki sıcaklık hep senden.
+gul beyaz|Saflık ve barış.|Sessizliğin bile güzel.
+hibiskus kirmizi|Cazibe.|Bir bakışın yetiyor.
+nilufer mavi|Sonsuzluk.|Zaman sende yavaşlıyor.
+lale beyaz|Af ve barış.|Kalbim sana hiç küs kalamaz.
+kozmos beyaz|Huzur.|Huzur, bazen bir ismin sesidir.
+leylak beyaz|Masumiyet.|Sana dair her düşüncem tertemiz.
+kadife sari|Işık.|Karanlık günümde ışığım oluyorsun.
+nergis sari|Yenilenme ve umut.|Kışın ortasında açmak da mümkün.
+kasim pembe|Sevgi dolu özlem.|Uzak da olsan aklımın yanındasın.
+ortanca mavi|İçten anlayış.|Anlatmadan anlaşılmak ne güzel.`.split('\n').map(x=>{const[k,m,q]=x.split('|'),[sh,c]=k.split(' ');return{sh,c,m,q,n:C[c][0]+' '+SH[sh][0].toLocaleLowerCase('tr')}});
+// 100. günden sonra: her gün yeni bir hayal çiçeği, 25'lik seriler halinde
+const A=['Ay','Şafak','Sis','Kıyı','Yıldız','Rüzgâr','Yağmur','Kar','Gece','Sabah','Deniz','Bulut','Güneş','Çiy','Akşam','Göl','Orman','Dağ','Nehir','Kuzey','Mehtap','Seher','Irmak','Tan','Poyraz','Lodos','Damla','Pınar','Toz','Alaca','Gök','Kum','Buz','Kor','Sedef','İpek','Kadife','Mercan','Amber','Safir'];
+const B=['çanı','yıldızı','tacı','kandili','yelpazesi','feneri','tülü','incisi','kanadı','düğmesi','kadehi','halkası','tüyü','nefesi','öpücüğü','sırrı','türküsü','düşü','izi','ışığı'];
+const M=['','ince ','nazlı ','sessiz ','uzak ','derin ','ürkek ','parlak ','mahmur ','saklı '];
+const Q1=['Bugün de aklımdasın.','Bir şey söylemeden yanında durmak isterim.','Adın içimden sessizce geçti.','Günüm seninle yumuşuyor.','Uzaklar bile sana çıkıyor.','Küçük bir gülüşün yeter.','Kalbim yine seni seçti.','Her sabah biraz daha.','Seni düşünmek iyi geliyor.','İyi ki varsın.','Bu çiçek yalnız bugün açtı.','Sesini hatırlamak güzel.','Zaman geçiyor, his kalıyor.','Gözlerin aklımda.','Bir dilek tuttum.','Sana anlatacaklarım birikti.','Bugün kendine nazik ol.','Sakin bir mutluluk bu.','Yine aynı yerden, sevgiyle.','Bekledim ve açtı.'];
+const Q2=['Hep öyle kal.','Bunu bil istedim.','Gerisi teferruat.','Bu da benden sana.','Yarın yine geleceğim.','Acelem yok.','Sebebini sorma.','Sen anlarsın.','Hepsi bu kadar sade.','Yanında gibiyim.','Bir ömür yeter mi, bilmem.','Gülümse, yeter.','Sözüm söz.','İçim rahat.','Dileğim sensin.','Kalbinde yer aç.','Unutma.','Usulca, derinden.','Her mevsim.','İyi günler sana.'];
+const SM=['Çiy ve bal.','Yağmurdan sonraki toprak.','Vanilya ve gece havası.','Taze nane serinliği.','Sıcak amber.','Deniz esintisi.','Armut ve beyaz çay.','Çam ve kar.'];
+const hsl=(h,sat,l)=>'#'+[0,8,4].map(n=>{const k=(n+h*12)%12,a=sat*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')}).join('');
+function flowerAt(d){if(d<L.length)return L[d];const n=d-L.length;
+// kimlik her gün farklı: ad birleşimi 8000 gün boyunca tekrar etmez
+const a=A[n%40],b=B[(n*7+(n/40|0))%20],m=M[(n/800|0)%10],h=(d*.618034)%1,h2=(h+(d%3==0?.5:d%3==1?.09:-.09)+1)%1;
+return{sh:'hayal',n:a+' '+m+b,q:Q1[n%20]+' '+Q2[(n+(n/20|0))%20],m:'Doğada yok, yalnız bu bahçede açar. '+(Math.floor(d/25)+1)+'. seri.',s:SM[n%8],col:[hsl(h,.85,.17),hsl(h,.95,.66)],col2:[hsl(h2,.8,.22),hsl(h2,.95,.76)]}}
+const pal=f=>f.col||[C[f.c][1],C[f.c][2]];
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+let seed=7,D;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+const add=(open,bud,col,birth,part,size)=>D.push(...open,...bud,...col,birth,rnd(),part,size);
+// bir yaprak noktası; o: boy, en, çukur, yatış, kıvrım, r, y, a, top, tip
+function pt(o,u,v,isBud){const Ln=o.l*(isBud?.72:1),W=o.w*(isBud?.8:1),top=o.top||.62;
+const w=W*(u<top?.2+.8*Math.sin(u/top*Math.PI/2):Math.pow(Math.max(0,1-((u-top)/(1-top))**2),o.tip||.5));
+const cup=isBud?Math.max(1.4,o.cup):o.cup,k=cup/(W*1.2),th=v*w*k;
+const x=k?Math.sin(th)/k:v*w,y=Ln*u,z=(o.fr?Math.sin(v*26)*o.fr*u**3:0)-(k?(1-Math.cos(th))/k:0)+Math.sin(u*Math.PI)*.15*Ln*cup+(isBud?0:(o.curl||0)*Math.pow(u,4)*Ln);
+const a=isBud?-.16+Math.min(.14,o.tilt*.12):o.tilt,ry=y*Math.cos(a)-z*Math.sin(a),rz=y*Math.sin(a)+z*Math.cos(a)+(o.r||0);
+return[x*Math.cos(o.a)+rz*Math.sin(o.a),ry+(isBud?0:o.y||0),-x*Math.sin(o.a)+rz*Math.cos(o.a)]}
+function head(f){const[d,l]=pal(f),deep=hex(d),light=hex(l),P=[],G=2.39996;
+const ring=(n,o,off=0)=>{for(let i=0;i<n;i++)P.push(Object.assign({},o,{a:i*6.283/n+off+(rnd()-.5)*.08,tilt:o.tilt+(rnd()-.5)*.1,l:o.l*(.94+rnd()*.12)}))};
+const spiral=(n,fn)=>{for(let i=0;i<n;i++)P.push(Object.assign(fn(i/(n-1)),{a:i*G}))};
+let core=null,s=f.sh;
+if(s=='gul')spiral(34,t=>{const l=.55+.62*t**.6;return{l,w:l*.5,cup:1.15-.6*t,tilt:.02+t**1.8*1.22,curl:t*t*.34,r:.02+t*.12,y:.16*(1-t),top:.65}});
+if(s=='papatya'){ring(22,{l:1.2,w:.11,cup:.5,tilt:1.38,r:.24});ring(22,{l:1.05,w:.1,cup:.5,tilt:1.15,r:.22},.14);core=['#8a5200','#ffd21f',.32]}
+if(s=='lale'){ring(3,{l:1.3,w:.55,cup:1.15,tilt:.42,curl:-.06,r:.1,tip:.9});ring(3,{l:1.26,w:.52,cup:1.2,tilt:.3,curl:-.05,r:.06,tip:.9},1.047);core=['#201500','#e8c040',.1]}
+if(s=='nergis'){ring(3,{l:1.15,w:.4,cup:.35,tilt:1.35,r:.1,tip:.8});ring(3,{l:1.1,w:.33,cup:.35,tilt:1.45,r:.1,tip:.8},1.047);core=['#8a4a00','#ffc21f',.1]}
+if(s=='nilufer'){ring(10,{l:1.25,w:.24,cup:.8,tilt:1.35,r:.12,tip:1,top:.5});ring(9,{l:1.1,w:.24,cup:.9,tilt:.9,r:.1,tip:1,top:.5},.3);ring(7,{l:.85,w:.2,cup:1,tilt:.45,r:.07,tip:1,top:.5},.6);core=['#7a4a00','#ffd84a',.2]}
+if(s=='dalya')spiral(90,t=>{const l=.3+.85*t**.7;return{l,w:l*.16,cup:1.1-.3*t,tilt:.15+t**1.2*1.45,r:.04+t*.12,y:.2*(1-t),tip:1}});
+if(s=='kasim')spiral(120,t=>({l:.45+.75*t**.6,w:.07,cup:1,tilt:.1+t**1.3*1.5,curl:-.3+.15*t,r:.02+t*.12,y:.18*(1-t)}));
+if(s=='gelincik'){ring(3,{l:1.1,w:.75,cup:.75,tilt:1.05,r:.05,top:.72});ring(3,{l:1,w:.68,cup:.8,tilt:.8,r:.05,top:.72},1.047);core=['#050208','#5a3a7a',.25]}
+if(s=='anemon'){ring(8,{l:1.05,w:.34,cup:.55,tilt:1.15,r:.14,top:.6});core=['#03030c','#3c3c80',.27]}
+if(s=='kozmos'){ring(8,{l:1.2,w:.36,cup:.3,tilt:1.3,r:.1,top:.75,tip:.35});core=['#6b3d00','#ffcc22',.18]}
+if(s=='zambak'){ring(3,{l:1.5,w:.33,cup:.8,tilt:.7,curl:.45,r:.08,tip:1,top:.5});ring(3,{l:1.45,w:.25,cup:.8,tilt:.6,curl:.45,r:.06,tip:1,top:.5},1.047);
+for(let i=0;i<6;i++)for(let j=0;j<220;j++){const tip=j>130,u=tip?1:j/130,a=i*1.047+.5,r=.05+u*u*.45,p=[Math.cos(a)*r+(tip?(rnd()-.5)*.09:0),u*1.25+(tip?(rnd()-.5)*.07:0),Math.sin(a)*r+(tip?(rnd()-.5)*.09:0)];add(p,[p[0]*.3,p[1]*.7,p[2]*.3],tip?[1,.65,.15]:[.6,.9,.5],.72,1,tip?1.4:1)}}
+const X=(c,t,az,k=1)=>(p,bud)=>{const b=bud?.7:1,y=p[1]*b*k,z=p[2]*b*k,x=p[0]*b*k,y2=y*Math.cos(t)-z*Math.sin(t),z2=y*Math.sin(t)+z*Math.cos(t),m=bud?.8:1;return[c[0]*m+x*Math.cos(az)+z2*Math.sin(az),c[1]*m+y2,c[2]*m-x*Math.sin(az)+z2*Math.cos(az)]};
+const dots=(c,r,n,col,part=1)=>{for(let j=0;j<n;j++){const u=rnd()*2-1,a=rnd()*6.283,q=Math.sqrt(1-u*u),p=[c[0]+r*q*Math.cos(a),c[1]+r*u,c[2]+r*q*Math.sin(a)];add(p,[p[0]*.7,p[1]*.8,p[2]*.7],col,.6,part,1.1)}};
+// küçük çiçekçik: merkez, yön, yaprak sayısı
+const floret=(c,t,az,n,o,eye)=>{for(let i=0;i<n;i++)P.push(Object.assign({r:.02,top:.65,cup:.3,tilt:1.25},o,{a:i*6.283/n+az,X:X(c,t,az)}));if(eye)dots(c,.035,25,hex(eye))};
+// bir kümeyi kubbeye ya da başağa yay
+const dome=(n,R,h,fn)=>{for(let i=0;i<n;i++){const t=Math.acos(1-(i+.5)/n*1.25),az=i*G;fn([R*Math.sin(t)*Math.sin(az),h+R*.8*Math.cos(t),R*Math.sin(t)*Math.cos(az)],t,az)}};
+const spike=(n,y0,y1,R,fn)=>{for(let i=0;i<n;i++){const q=i/(n-1),az=i*G,r=R*(1-.6*q*q);fn([r*Math.sin(az),y0+(y1-y0)*q,r*Math.cos(az)],1.25-.7*q,az,q)}};
+const face=(list,t=1.15,c=[0,.25,0])=>{for(const o of list)P.push(Object.assign(o,{X:X(c,t,0)}))};
+const tube=(h,r0,r1,col0,col1,n,t=0)=>{const tr=X([0,0,0],t,0);for(let j=0;j<n;j++){const u=rnd()**.7,a=rnd()*6.283,r=r0+(r1-r0)*u*u,p=tr([r*Math.cos(a),u*h+(t?0:Math.cos(a)*u*u*u*.28),r*Math.sin(a)],0);add(p,[p[0]*.6,p[1]*.8,p[2]*.6],mix(col0,col1,u),.55+u*.1,1,u>.94?1.3:1)}};
+const Y=hex('#ffd23a'),O=hex('#e8720a'),Wt=hex('#f4f0ff');
+if(s=='orkide'){const lip=[hex('#5a0040'),f.c=='beyaz'?hex('#ff4fa8'):hex('#ffd23a')];face([{l:1,w:.34,cup:.25,tilt:1.45,a:3.14,tip:.8},{l:1,w:.62,cup:.2,tilt:1.45,a:1.75,top:.7},{l:1,w:.62,cup:.2,tilt:1.45,a:-1.75,top:.7},{l:.95,w:.28,cup:.3,tilt:1.45,a:.75,tip:1},{l:.95,w:.28,cup:.3,tilt:1.45,a:-.75,tip:1},{l:.6,w:.3,cup:1.1,tilt:1,a:0,c:lip,r:.05}],1.3);dots([0,.3,.05],.09,500,Y)}
+if(s=='aycicegi'){const t=1.1,c=[0,.25,.25];for(let k=0;k<2;k++)for(let i=0;i<26;i++)P.push({l:.72-k*.07,w:.12,cup:.45,tilt:1.52-k*.14,r:.37,tip:1,a:i*6.283/26+k*.12,X:X(c,t,0)});
+const T=X(c,t,0);for(let i=0;i<1400;i++){const d=.42*Math.sqrt(i/1400),a=i*G;for(let j=0;j<8;j++){const p=T([d*Math.cos(a)+(rnd()-.5)*.02,.05+(.18-d*d)*.5,d*Math.sin(a)+(rnd()-.5)*.02],0);add(p,[p[0]*.4,p[1],p[2]*.4],mix(hex('#1c0a00'),hex('#c87a14'),(d/.42)**2*.8+rnd()*.2),.6,1,1.15)}}}
+if(s=='sakayik')spiral(48,t=>{const l=.45+.75*t**.7;return{l,w:l*.45,cup:1.2-.6*t,tilt:.05+t**1.4*1.35,curl:-.1+.3*t*t,r:.03+t*.14,y:.2*(1-t),top:.7,tip:.35}});
+if(s=='karanfil'){spiral(55,t=>{const l=.5+.55*t**.6;return{l,w:l*.26,cup:.6,tilt:.05+t**1.2*1.05,r:.02+t*.08,y:.4*(1-t),top:.9,tip:.25,fr:.09}})}
+if(s=='ortanca')dome(52,.82,.05,(c,t,az)=>floret(c,t,az,4,{l:.27,w:.15,top:.65}));
+if(s=='lavanta'){spike(60,.05,1.3,.17,(c,t,az)=>floret(c,t,az,4,{l:.17,w:.07,cup:.8,tilt:.7}))}
+if(s=='sumbul')spike(44,.05,1.35,.34,(c,t,az)=>floret(c,t,az,6,{l:.27,w:.075,curl:.35,tilt:.9,tip:1}));
+if(s=='manolya'){ring(5,{l:1.3,w:.5,cup:1,tilt:.75,r:.08,top:.65});ring(4,{l:1.25,w:.44,cup:1.15,tilt:.35,r:.05},.6);core=['#7a3a20','#e8c060',.14]}
+if(s=='kiraz')dome(9,.95,-.15,(c,t,az)=>floret(c,t*.9,az,5,{l:.38,w:.21,cup:.5,top:.8,tip:.25,curl:-.12},'#ffcc55'));
+if(s=='menekse'){face([{l:.85,w:.52,cup:.15,tilt:1.5,a:2.65,top:.7},{l:.85,w:.52,cup:.15,tilt:1.45,a:-2.65,top:.7},{l:.78,w:.46,cup:.15,tilt:1.55,a:1.35,top:.7},{l:.78,w:.46,cup:.15,tilt:1.55,a:-1.35,top:.7},{l:.95,w:.62,cup:.2,tilt:1.5,a:0,top:.75,tip:.3,c:[hex('#2a0a3a'),light]}],1.2);dots([0,.32,.08],.1,900,Y)}
+if(s=='susen'){ring(3,{l:1.15,w:.46,cup:.75,tilt:.3,r:.08,curl:-.25,top:.7});ring(3,{l:1.2,w:.4,cup:.2,tilt:1.35,curl:.55,r:.12,top:.72},1.047);for(let i=0;i<3;i++)for(let j=0;j<250;j++){const u=rnd(),a=i*2.094+1.047,r=.15+u*.55,p=[Math.sin(a)*r+(rnd()-.5)*.07,.1+Math.sin(u*2.4)*.2,Math.cos(a)*r+(rnd()-.5)*.07];add(p,[p[0]*.5,p[1],p[2]*.5],Y,.65,1,1.2)}}
+if(s=='unutma')dome(34,.8,0,(c,t,az)=>floret(c,t*.8,az,5,{l:.2,w:.11,cup:.2,tip:.3},'#ffd23a'));
+if(s=='begonvil')dome(11,.9,-.1,(c,t,az)=>{floret(c,t*.9,az,3,{l:.55,w:.34,cup:.5,tilt:1.05,top:.5,tip:.9});dots([c[0],c[1]+.1,c[2]],.04,40,Wt)});
+if(s=='hibiskus'){ring(5,{l:1.25,w:.78,cup:.45,tilt:1.05,r:.04,top:.75,tip:.35});for(let j=0;j<1400;j++){const u=rnd(),tip=j>900,p=tip?[(rnd()-.5)*.2,1.05+rnd()*.3,.25+(rnd()-.5)*.2]:[(rnd()-.5)*.04,u*1.15,u*u*.25];add(p,[p[0]*.3,p[1]*.7,p[2]*.3],tip?Y:mix(hex('#c01840'),Y,u),.72,1,tip?1.3:1)}}
+if(s=='kamelya'){spiral(30,t=>{const l=.4+.75*t**.7;return{l,w:l*.52,cup:.9-.45*t,tilt:.2+t**1.3*1.2,r:.05+t*.12,top:.72,tip:.35}});core=['#8a5200','#ffd23a',.17]}
+if(s=='kardelen'){const t=2.75,c=[0,.45,.55];for(let i=0;i<3;i++)P.push({l:1.15,w:.34,cup:.9,tilt:.42,r:.06,top:.65,a:i*2.094,X:X(c,t,0)},{l:.6,w:.24,cup:1,tilt:.2,r:.04,top:.7,a:i*2.094+1.047,c:[hex('#1f6b3a'),Wt],X:X(c,t,0)});for(let j=0;j<700;j++){const u=rnd(),p=[(rnd()-.5)*.05,Math.sin(u*2.2)*.6,u*.55];add(p,p,hex('#35b878'),.45,2,1)}}
+if(s=='cigdem'){ring(3,{l:1.25,w:.4,cup:1.1,tilt:.42,r:.04,tip:.9});ring(3,{l:1.2,w:.38,cup:1.1,tilt:.3,r:.03,tip:.9},1.047);for(let j=0;j<900;j++){const i=j%3,u=rnd(),a=i*2.094,p=[Math.sin(a)*u*.2+(rnd()-.5)*.03,u*1.05,Math.cos(a)*u*.2+(rnd()-.5)*.03];add(p,[p[0]*.3,p[1]*.7,p[2]*.3],O,.7,1,1.2)}}
+if(s=='leylak')spike(80,-.05,1.4,.55,(c,t,az)=>floret(c,t,az,4,{l:.19,w:.085,tip:.6}));
+if(s=='yasemin')dome(10,.85,-.1,(c,t,az)=>floret(c,t*.85,az,6,{l:.42,w:.13,cup:.25,tilt:1.35,top:.6},'#ffe066'));
+if(s=='gala'){tube(1.1,.05,.55,hex('#2f8f55'),light,11000);tube(1.1,.05,.54,deep,light,16000);for(let j=0;j<900;j++){const u=rnd(),a=rnd()*6.283,p=[Math.cos(a)*.06,.4+u*.95,Math.sin(a)*.06];add(p,[p[0]*.5,p[1]*.8,p[2]*.5],Y,.66,1,1.3)}}
+if(s=='sardunya')dome(17,.62,.1,(c,t,az)=>floret(c,t,az,5,{l:.3,w:.17,tip:.3,top:.7},'#ffd9a0'));
+if(s=='kadife')spiral(130,t=>{const l=.3+.5*t**.6;return{l,w:l*.3,cup:.5,tilt:.05+t*1.35,r:.04+t*.14,y:.35*(1-t),top:.8,tip:.3}});
+if(s=='acelya')dome(6,.75,-.1,(c,t,az)=>floret(c,t*.85,az,5,{l:.58,w:.29,cup:.55,tilt:1,top:.65,tip:.7,curl:.18},'#ffcc55'));
+if(s=='gardenya'){spiral(24,t=>{const l=.45+.7*t**.7;return{l,w:l*.5,cup:1-.65*t,tilt:.1+t*1.35,curl:t*.2,r:.03+t*.1,top:.68,tip:.6}})}
+const seg=(a,b,col,n,jit=.02,birth=.62,size=1,part=1)=>{for(let j=0;j<n;j++){const p=mix(a,b,rnd()).map(x=>x+(rnd()-.5)*jit);add(p,[p[0]*.5,p[1]*.8,p[2]*.5],col,birth,part,size)}};
+if(s=='gerbera'){const t=1.05,c=[0,.28,.18];for(let k=0;k<3;k++){const n=[34,30,22][k];for(let i=0;i<n;i++)P.push({l:[.92,.76,.45][k],w:[.085,.075,.05][k],cup:.3,tip:.8,tilt:[1.52,1.38,1.15][k],r:.22,a:i*6.283/n+k*.09,X:X(c,t,0)})}const T=X(c,t,0);for(let i=0;i<1800;i++){const d=.24*Math.sqrt(i/1800),a=i*G,p=T([d*Math.cos(a),.1+(.06-d*d),d*Math.sin(a)],0);add(p,[p[0]*.4,p[1],p[2]*.4],d>.17?Y:hex('#8a3c0a'),.6,1,1.2)}}
+if(s=='ranunkulus')spiral(95,t=>{const l=.4+.6*t**.8;return{l,w:l*.52,cup:1.5-.6*t,tilt:.03+t**2*1.15,r:.02+t*.1,y:.28*(1-t),top:.75,tip:.3}});
+if(s=='carkifelek'){const T=X([0,.3,.1],1.1,0),ray=(a,r,y)=>T([r*Math.sin(a),y,r*Math.cos(a)],0);for(let i=0;i<10;i++)P.push({l:1.15,w:.26,cup:.3,tilt:1.52,r:.08,top:.7,a:i*.628,c:[deep,Wt],X:X([0,.27,.08],1.1,0)});
+for(let i=0;i<110;i++){const a=i*6.283/110;for(let j=0;j<130;j++){const u=rnd(),r=.14+u*.72,p=ray(a+Math.sin(u*14+i)*.025,r,.1+Math.sin(u*3)*.1);add(p,[p[0]*.5,p[1],p[2]*.5],u<.22?hex('#3a0050'):u<.45?Wt:light,.66,1,1)}}
+for(let i=0;i<5;i++){const a=i*1.256,q=ray(a,.34,.55);seg(ray(0,0,.1),ray(a,.06,.38),hex('#c8e070'),120);seg(ray(a,.06,.38),q,hex('#c8e070'),120);dots(q,.05,120,Y)}}
+if(s=='cennet'){const b=[0,.02,0];for(let j=0;j<9000;j++){const u=rnd(),v=rnd(),x=-.55+u*1.6,h=.22*Math.sin(Math.PI*Math.min(1,u*.9+.05)),p=[x,.1+u*.28-v*h,(rnd()-.5)*.14*(1-u)];add(p,[p[0]*.6,p[1],p[2]],mix(hex('#1f5a48'),hex('#b04a6a'),v<.12?1:u*.5),.55,1,1)}
+for(let i=0;i<7;i++){const a=-.55+i*.2;P.push({l:1.25-Math.abs(i-3)*.08,w:.14,cup:.6,tilt:.1,tip:1,top:.4,a:0,X:p=>{const c=Math.cos(a),q=Math.sin(a);return[-.25+i*.09+p[0]*c+p[1]*q,.12+p[1]*c-p[0]*q,p[2]+(i%2-.5)*.12]}})}
+for(const d of[-.04,.04])for(let j=0;j<1400;j++){const u=rnd(),p=[-.15+u*.8+(rnd()-.5)*.04,.2+u*.75+Math.sin(u*3)*.1+(rnd()-.5)*.06*(1-u),d];add(p,[p[0]*.5,p[1]*.6,p[2]],mix(hex('#20207a'),hex('#4a8aff'),u),.72,1,1.15)}}
+if(s=='flamingo'){const T=p=>{const x=p[0],y=p[1],z=p[2];return[x,.95-y*.8,z+y*.5-.1]};for(let j=0;j<26000;j++){const t=rnd()*6.283,edge=j%6==0,r=edge?1:Math.sqrt(rnd()),x=.82*r*Math.sin(t)**3,y=.82*r*(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/16,z=x*x*.25+Math.sin(Math.abs(x)*16-y*9)*.015,p=[x,.45-y*.75+.05,y*.42+z];add(p,[p[0]*.3,p[1]*.6,p[2]*.3],mix(deep,light,Math.min(1,.45+r*r*.5+(edge?.3:0))),.55+r*.12,1,edge?1.2:1)}
+for(let j=0;j<2200;j++){const u=rnd(),a=rnd()*6.283,rr=.06*(1-u*.4),p=[Math.cos(a)*rr,.4+u*.75,.1+u*.35+Math.sin(a)*rr];add(p,[p[0],p[1]*.6,p[2]*.5],mix(Wt,Y,u),.72,1,1.2)}}
+if(s=='frangipani'){const heart=hex('#ffc01f');[[0,.3,.15,0],[-.6,0,.2,-1],[.6,.05,-.1,1.4],[.05,-.05,-.55,3.14],[.25,.1,.6,.3]].forEach(([x,y,z,az],k)=>{for(let i=0;i<5;i++){const o={l:.55,w:.27,cup:.4,tilt:1.05,top:.72,tip:.35,r:.03,a:i*1.256+az+.4};P.push(Object.assign(o,{c:[heart,light],X:X([x,y,z],k?.45:.8,az)}))}})}
+if(s=='kupe'){[[0,.95,.2],[-.6,.6,.1],[.6,.55,-.1]].forEach(([x,y,z],k)=>{const c=[x,y,z];for(let i=0;i<4;i++)P.push({l:.7,w:.14,cup:.8,tilt:2.25,curl:-.45,tip:1,top:.45,r:.03,a:i*1.57+k,c:[deep,light],X:X(c,0,0)});
+for(let i=0;i<5;i++)P.push({l:.55,w:.3,cup:1.2,tilt:2.9,top:.7,r:.03,a:i*1.256,c:[hex('#2a0050'),hex(f.c=='mor'?'#ff6bb8':'#c080ff')],X:X([x,y-.05,z],0,0)});
+for(let i=0;i<6;i++){const q=[x+(i-2.5)*.05,y-.95-rnd()*.15,z+(i%2-.5)*.1];seg([x,y-.3,z],q,light,110,.008);dots(q,.03,40,Y)}seg([0,.1,0],[x,y+.05,z],hex('#2f9f60'),260,.02,.45,1,2)})}
+if(s=='karahindiba'){if(f.c=='sari')spiral(190,t=>({l:.25+.7*t**.7,w:.035,cup:.5,tilt:.05+t*1.5,r:.02+t*.1,y:.25*(1-t),top:.85,tip:.3}));
+else{const c=[0,.55,0];for(let i=0;i<190;i++){const u=1-(i+.5)/190*1.85,q=Math.sqrt(1-u*u),a=i*G,d=[q*Math.cos(a),u,q*Math.sin(a)],at=r=>c.map((x,k)=>x+d[k]*r);seg(at(.1),at(.8),[.45,.5,.62],55,.006,.64,.8);for(let k=0;k<9;k++){const e=at(.95).map(x=>x+(rnd()-.5)*.17);seg(at(.8),e,[.95,.97,1],14,.006,.72,.9)}}dots(c,.13,900,hex('#c8b070'))}}
+if(s=='salkim'){for(let k=0;k<6;k++){const a=k*1.047+.3,x=Math.sin(a)*(k?.55:0),z=Math.cos(a)*(k?.45:0),top=.95-(k%2)*.15,len=1.25+(k%3)*.3;seg([0,.3,0],[x,top,z],hex('#2f9f60'),300,.025,.45,1,2);
+for(let i=0;i<34;i++){const q=i/34,rr=.2*(1-q*.85),an=i*G;floret([x+Math.sin(an)*rr,top-q*len,z+Math.cos(an)*rr],1.7,an,4,{l:.15*(1-q*.4),w:.085*(1-q*.4),cup:.9,tilt:1,top:.75,tip:.4})}}}
+if(s=='zinya'){for(let k=0;k<5;k++)ring(22-k*3,{l:.98-k*.13,w:.17-k*.015,cup:.45,tilt:1.42-k*.2,r:.16-k*.02,y:k*.07,top:.75,tip:.25},k*.17);core=['#a85a00','#ffd21f',.15];}
+if(s=='akasma'){for(let i=0;i<8;i++)P.push({l:1.25,w:.34,cup:.35,tilt:1.45,r:.06,tip:1,top:.5,curl:-.08,a:i*.785,X:X([0,.22,.05],.85,0)});const T=X([0,.25,.08],.85,0);for(let i=0;i<130;i++){const a=i*G,r=.12+rnd()*.3,p=T([Math.sin(a)*r,.22+rnd()*.18,Math.cos(a)*r],0);seg(T([0,.05,0],0),p,i%3?Wt:hex('#7a3aa0'),22,.008);dots(p,.022,18,Y)}}
+if(s=='protea'){for(let k=0;k<4;k++)ring(18,{l:1.25-k*.12,w:.19,cup:.7,tilt:1-k*.24,r:.3-k*.03,tip:1,top:.45},k*.17);for(let i=0;i<420;i++){const a=i*G,d=.34*Math.sqrt(i/420),b=[d*Math.cos(a),.1,d*Math.sin(a)],e=[b[0]*1.25,.75-d*d*2,b[2]*1.25];seg(b,e,mix(Wt,light,d*2),22,.01);dots(e,.018,8,Wt)}}
+if(s=='glayol'){for(let i=0;i<9;i++){const q=i/8,az=(i%2?1:-1)*.75,y=-.35+q*1.65,sc=1-q*.62;for(let k=0;k<6;k++)P.push({l:.72*sc,w:.29*sc*(q>.8?.6:1),cup:.7,tilt:q>.8?.35:.95,curl:.15,r:.04,top:.7,a:k*1.047,X:X([Math.sin(az)*.14,y,Math.cos(az)*.14],1.15,az)});if(q<.8)dots([Math.sin(az)*.42*sc,y+.2,Math.cos(az)*.42*sc],.03,60,Y)}seg([0,-.4,0],[0,1.5,0],hex('#2f9f60'),1800,.05,.5,1,2)}
+if(s=='hayal'){const R=(a,b)=>a+rnd()*(b-a),I=(a,b)=>a+(rnd()*(b-a+1)|0),two=f.col2.map(hex),kind=I(0,3),w=R(.12,.55),top=R(.5,.82),tip=R(.25,1),cup=R(.2,1.1),curl=R(-.3,.4),fr=rnd()<.3?R(.03,.09):0;
+if(kind==0){const k=I(2,3),n=I(5,14);for(let j=0;j<k;j++)for(let i=0;i<n;i++)P.push({l:R(1.1,1.35)-j*.24,w:w*(1-j*.12),cup,curl,top,tip,fr,tilt:1.35-j*(1.05/k),r:.12-j*.02,a:i*6.283/n+j*.4,c:j%2?two:undefined});core=[f.col2[0],f.col2[1],R(.12,.26)]}
+else if(kind==1){const N=I(34,100),len=R(.8,1.1);for(let i=0;i<N;i++){const t=i/(N-1),l=.4+len*t**.6;P.push({l,w:l*w*.8,cup:cup*(1.2-.5*t),curl:curl*t,top,tip,fr,tilt:.05+t**1.4*R(1.15,1.45),r:.03+t*.13,y:.25*(1-t),a:i*G,c:t<.4?two:undefined})}}
+else if(kind==2){const n=I(4,7),sz=R(.28,.45);dome(I(10,26),R(.65,.9),0,(c,t,az)=>floret(c,t*.85,az,n,{l:sz,w:sz*Math.max(.25,w),cup,top,tip,curl},f.col2[1]))}
+else{const n=I(4,6);spike(I(30,60),.05,R(1.1,1.35),R(.2,.45),(c,t,az)=>floret(c,t,az,n,{l:R(.18,.28),w:.07+w*.1,cup,top,tip,curl}))}}
+const total=68000;const sum=P.reduce((a,o)=>a+o.l*o.w+.004,0);
+for(const o of P){const n=total*(o.l*o.w+.004)/sum|0,[cd,cl]=o.c||[deep,light];for(let j=0;j<n;j++){const rim=j<n*.16;let u=rim?.62+rnd()*.38:Math.sqrt(rnd()),v=rnd()*2-1;if(rim&&u<.92)v=Math.sign(v)*(1-rnd()*.05);
+const b=Math.pow(u,2.2)*.75+(rim?.3:0)+Math.pow(Math.abs(v),4)*.15+rnd()*.08;
+const T=o.X||(p=>p);add(T(pt(o,u,v,0),0),T(pt(o,u,v,1),1),mix(cd,cl,Math.min(1,b)),.5+u*.12+rnd()*.04,1,rim?1.15:1)}}
+if(core){const[a,b,r]=core;for(let j=0;j<5000;j++){const i=rnd()*420|0,d=r*Math.sqrt(i/420),an=i*G,p=[d*Math.cos(an)+(rnd()-.5)*.025,.1+(r*r-d*d)*1.6+rnd()*.03,d*Math.sin(an)+(rnd()-.5)*.025];add(p,[p[0]*.4,p[1],p[2]*.4],mix(hex(a),hex(b),rnd()*.9),.6,1,1.1)}}
+if(s=='nergis')for(let j=0;j<9000;j++){const h=rnd()**.7,a=rnd()*6.283,r=(.14+h*.16)*(1+Math.sin(a*20)*.07*h*h),p=[r*Math.cos(a),h*.48,r*Math.sin(a)];add(p,[p[0]*.6,p[1]*.8,p[2]*.6],mix([.6,.2,0],f.c=='beyaz'?[1,.75,.15]:[1,.55,.05],h),.62,1,h>.94?1.3:1)}}
+let buket=false;
+function bouquet(f){const light=hex(pal(f)[1]),all=D;D=[];
+const spots=[[0,.45,.05,0,0]];for(let i=0;i<6;i++){const a=i*1.047+.25;spots.push([Math.sin(a)*.82,.04+(i%2)*.08,Math.cos(a)*.66,a,.5])}
+spots.forEach(([x,y,z,az,t],k)=>{const T=(px,py,pz,o)=>{px*=.52;py*=.52;pz*=.52;const y2=py*Math.cos(t)-pz*Math.sin(t),z2=py*Math.sin(t)+pz*Math.cos(t);return[x+px*Math.cos(az)+z2*Math.sin(az),y+y2,z-px*Math.sin(az)+z2*Math.cos(az)]};
+for(let j=(k%3)*13;j<all.length;j+=39){const open=T(all[j],all[j+1],all[j+2]),bud=T(all[j+3],all[j+4],all[j+5]);add(open,bud,all.slice(j+6,j+9),Math.min(.66,all[j+9]+(k?.012*k:0)),all[j+11],all[j+12]*.9)}});
+const tie=[0,-1.45,0],green=()=>mix([.02,.2,.13],[.22,.8,.52],rnd());
+// saplar
+spots.forEach(([x,y,z])=>{for(let j=0;j<1500;j++){const h=rnd(),a=rnd()*6.283,c=mix(tie,[x,y-.05,z],h),p=[c[0]+Math.cos(a)*.028,c[1],c[2]+Math.sin(a)*.028];add(p,p,green(),h*.34,0,1);
+if(j%4==0){const q=[-x*h*.35+(rnd()-.5)*.05,-1.45-h*1.05,-z*h*.35+(rnd()-.5)*.05];add(q,q,green(),.05,0,1)}}});
+// yapraklar
+for(let i=0;i<14;i++){const a=i*.449+.1,c=[Math.sin(a)*.95,-.3+(i%3)*.12,Math.cos(a)*.75];for(let j=0;j<600;j++){const u=rnd(),v=rnd()*2-1,w=.17*Math.sin(Math.PI*u)*v,out=u*.55,p=[c[0]+Math.sin(a)*out+Math.cos(a)*w,c[1]+u*.18-u*u*.2,c[2]+Math.cos(a)*out-Math.sin(a)*w];add(p,p,mix([.02,.18,.12],[.18,.7,.45],Math.abs(v)*.7+u*.3),.2+u*.12,0,1)}}
+// ambalaj: dantelli gümüş külah
+const silver=[.86,.82,.88];
+for(let j=0;j<38000;j++){const a=rnd()*6.283,front=Math.max(0,Math.cos(a)),top=-.12-front*front*.75+Math.abs(Math.sin(a*9))*.08,lower=j%5==0;
+let h=rnd();if(j%3==0)h=1-rnd()*.03;const y=lower?-1.45-h*1.05:-1.45+(top+1.45)*h,r=lower?.17+h*.26:.17+1.12*Math.pow(h,1.35);
+let aa=a;if(j%2&&j%3)aa=Math.round(a*7)/7+(rnd()-.5)*.02;
+const p=[Math.sin(aa)*r,y,Math.cos(aa)*r*.82];add(p,p,mix([.16,.14,.2],silver,j%3==0?1:rnd()*.7),.12+h*.26,0,.85)}
+// fiyonk
+const rib=(fn,n,w,birth)=>{for(let j=0;j<n;j++){const u=rnd(),[x,y,z]=fn(u),o=(rnd()-.5)*w,p=[x,y+o,z+(rnd()-.5)*.02];add(p,p,mix([.6,.56,.66],[1,.97,1],Math.abs(o)/w*1.6),birth+u*.05,0,1.1)}};
+for(const d of[-1,1]){rib(u=>{const t=u*6.283;return[d*(1-Math.cos(t))*.27,-1.45+Math.sin(t)*.16,.3+Math.sin(t/2)*.08]},2600,.09,.36);
+rib(u=>[d*(.03+u*.38),-1.47-u*.85,.3+Math.sin(u*5)*.05],1600,.11,.4)}
+rib(u=>{const t=u*6.283;return[Math.sin(t)*.19,-1.45,Math.cos(t)*.17+.04]},1500,.14,.34)}
+function kokina(){const base=[0,-1.75,0],leafD=[.01,.16,.09],leafL=[.2,.72,.4];
+const tube=(a,b,bend,n,r,col,birth,dur)=>{for(let j=0;j<n;j++){const u=rnd(),p=mix(a,b,u).map((x,k)=>x+bend[k]*Math.sin(u*Math.PI)+(rnd()-.5)*r);add(p,p,col(u),birth+u*dur,0,1)}};
+const branches=19;
+for(let i=0;i<branches;i++){const q=Math.sqrt((i+.5)/branches),a=i*2.39996,end=[Math.sin(a)*q*1.25,1.15-q*q*.85+(rnd()-.5)*.2,Math.cos(a)*q*.95],bend=[end[0]*.12,-.12,end[2]*.12];
+const at=u=>mix(base,end,u).map((x,k)=>x+bend[k]*Math.sin(u*Math.PI));
+tube(base,end,bend,900,.03,u=>mix([.03,.18,.1],[.18,.55,.3],rnd()),.08,.25);
+tube(base,[-end[0]*.28+(rnd()-.5)*.1,-2.5,-end[2]*.28],[0,0,0],170,.03,()=>[.05,.25,.15],.05,.05);
+// sivri yapraklar
+for(let l=0;l<17;l++){const u=.42+l/17*.58,p=at(u),ang=l*2.4+i,len=.2+rnd()*.1,d=[Math.cos(ang)*.8,.45+rnd()*.5,Math.sin(ang)*.8],side=[-Math.sin(ang),0,Math.cos(ang)];
+for(let j=0;j<210;j++){const t=rnd(),edge=j%4==0,v=edge?(rnd()<.5?-1:1):rnd()*2-1,w=.065*Math.sin(Math.PI*Math.pow(t,.65))*(1-t*.35),pt3=p.map((x,k)=>x+d[k]*len*t+side[k]*v*w);
+add(pt3,pt3,mix(leafD,leafL,edge?.95:Math.abs(v)*.4+t*.4),.3+u*.3+t*.03,0,1)}}
+// kırmızı yemişler
+for(let c=0;c<4;c++){const u=.6+c*.125+rnd()*.05,o=at(Math.min(1,u)).map((x,k)=>x+(rnd()-.5)*.16+(k==2?.04:0)),r=.062+rnd()*.022,birth=.64+rnd()*.24;
+for(let j=0;j<420;j++){const y=rnd()*2-1,an=rnd()*6.283,m=Math.sqrt(1-y*y),n=[m*Math.cos(an),y,m*Math.sin(an)],li=Math.max(0,n[0]*-.45+n[1]*.6+n[2]*.65),p=o.map((x,k)=>x+n[k]*r);
+add(p,p,li>.93?[1,.85,.85]:mix([.3,0,.02],[1,.1,.12],.2+li*.9),birth+rnd()*.04,0,1.15)}}}
+// kırmızı kurdele ve altın ip
+const rib=(fn,n,w,gold)=>{for(let j=0;j<n;j++){const u=rnd(),[x,y,z]=fn(u),o=(rnd()-.5)*w,p=[x,y+o,z+(rnd()-.5)*.02];add(p,p,gold&&Math.abs(o)>w*.34?[1,.8,.35]:mix([.45,0,.04],[1,.12,.16],Math.abs(o)/w*1.7),.3+u*.08,0,1.15)}};
+for(const d of[-1,1]){rib(u=>{const t=u*6.283;return[d*(1-Math.cos(t))*.32,-1.6+Math.sin(t)*.19,.34+Math.sin(t/2)*.08]},3200,.12,1);
+rib(u=>[d*(.04+u*.42),-1.63-u*.85,.34+Math.sin(u*5)*.05],2000,.13,1)}
+rib(u=>{const t=u*6.283;return[Math.sin(t)*.17,-1.6,Math.cos(t)*.2+.06]},1800,.2,1)}
+function build(f,day){D=[];seed=7+day*13;const s=f.sh;if(s=='kokina')kokina();else head(f);
+if(s=='kokina'){}else if(buket){bouquet(f);for(let j=0;j<D.length;j+=13){for(let k=0;k<6;k++)D[j+k]*=.86;D[j+1]+=.06;D[j+4]+=.06}}else{
+const stem=h=>[Math.sin(h*3.1)*.09*(1-h),-2.5+2.5*h,Math.sin(h*2)*.04];
+for(let j=0;j<6000;j++){const h=rnd(),a=rnd()*6.283,c=stem(h),r=.05,p=[c[0]+Math.cos(a)*r,c[1],c[2]+Math.sin(a)*r];add(p,p,mix([.02,.2,.13],[.25,.9,.6],Math.max(0,Math.cos(a-.8))*.8+rnd()*.15),h*.34,0,1)}
+const blade=['glayol','cennet','lale','nergis','zambak','orkide','susen','sumbul','kardelen','cigdem'].includes(s);
+function leaf(h0,ang,len,birth){const c=stem(h0);for(let j=0;j<3200;j++){const u=Math.sqrt(rnd()),mid=j<250,v=mid?(rnd()-.5)*.04:rnd()*2-1;
+const w=len*(blade?.12:.27)*Math.pow(Math.sin(Math.PI*Math.min(.99,u*.94+.03)),.8),x=v*w,out=len*u*(blade?.3:1),y=(blade?len*(1.05*u-.15*u*u):len*(.55*u-.45*u*u))+Math.abs(v)*w*.35;
+const p=[c[0]+Math.cos(ang)*out-Math.sin(ang)*x,c[1]+y,c[2]+Math.sin(ang)*out+Math.cos(ang)*x];add(p,p,mid?[.55,1,.8]:mix([.02,.22,.14],[.2,.85,.55],u*.6+Math.abs(v)*.35),birth+u*.14,0,1)}}
+if(blade){leaf(.04,.3,1.7,.08);leaf(.06,3.3,1.5,.14);leaf(.1,1.9,1.2,.2)}else{leaf(.48,.25,1.15,.2);leaf(.64,3.4,.95,.27);leaf(.27,2.1,.7,.14)}
+if(!blade&&!['ortanca','lavanta','kiraz','unutma','begonvil','leylak','yasemin','sardunya','gala','acelya','menekse','aycicegi','gerbera','carkifelek','cennet','flamingo','frangipani','kupe','karahindiba','salkim','glayol'].includes(s))for(let i=0;i<5;i++)for(let j=0;j<600;j++){const u=rnd(),v=rnd()*2-1,a=i*1.2566,w=.11*(1-u),r=.06+u*.62,x=v*w;
+const P=y=>[Math.cos(a)*r-Math.sin(a)*x,y,Math.sin(a)*r+Math.cos(a)*x];add(P(.04-u*u*.3),[P(0)[0]*.45,u*.5,P(0)[2]*.45],mix([.05,.35,.22],[.4,1,.7],u),.4+u*.1,2,1)}
+}
+// mevsim: kışın kar, baharda yaprak
+const mo=new Date(Date.now()+108e5),m=mo.getUTCMonth()+1,dd=mo.getUTCDate(),winter=(m==12&&dd>=20)||(m==1&&dd<=10),spring=m>=3&&m<=5,light=hex(pal(f)[1]);
+for(let j=0;j<1500;j++){const p=[(rnd()-.5)*4.4,rnd()*4-2.6,(rnd()-.5)*3];if(buket&&j<260){const c=mix(light,[1,.7,.85],rnd()*.4);for(let k=0;k<5;k++)add([p[0]+(rnd()-.5)*.05,p[1]+(rnd()-.5)*.03,p[2]],p,c,0,3,1.3);const sd=D[D.length-5*13+10];for(let k=1;k<5;k++)D[D.length-k*13+10]=sd}
+add(p,p,winter?[.38,.43,.58]:spring?[1,.6,.75]:mix(light,[.4,1,.75],rnd()<.25?1:0),0,3,spring?1.5+rnd():.6+rnd())}
+fall=winter?-1:spring?-.6:1}
+let fall=1;
+
+const VS=`attribute vec3 p,b,c;attribute vec4 i;uniform float g,T,yaw,pit,zm,asp,px,sc,hold,beat;uniform vec3 mood;uniform mediump float glow;varying vec3 col;varying float al;
+void main(){float open=smoothstep(.7,.98,g),s=i.y;vec3 q=p;
+if(i.z>.5&&i.z<2.5){float o=clamp(open*1.25-.25*s*.3,0.,1.);q=mix(b,p,o);if(i.z<1.5)q*=mix(.25,1.,smoothstep(.5,.72,g));}
+float a=smoothstep(i.x,i.x+.09,g);
+vec3 d=vec3(sin(s*91.),cos(s*57.),sin(s*33.+1.));
+float w=(1.-a)*(1.-a);q+=d*w*1.1+vec3(sin(s*20.+T*2.),.0,cos(s*20.+T*2.))*w*.8;
+q+=d*sc*(.4+s*1.4)+vec3(-q.z,0.,q.x)*sc*1.2;
+q+=d*.004*sin(T*2.+s*40.);
+if(i.z>2.5){q.y=mod(q.y+T*(.04+s*.08)*mood.x*mood.z+2.6,4.)-2.6;q.x+=sin(T*.5+s*30.)*mood.y;}
+if(i.z>.5&&i.z<2.5){q.xz*=1.+hold*.14;q.y*=1.-hold*.06;}
+q.y+=.3;
+float cy=cos(yaw),sy=sin(yaw),cp=cos(pit),sp=sin(pit);
+q=vec3(q.x*cy-q.z*sy,q.y,q.x*sy+q.z*cy);q=vec3(q.x,q.y*cp-q.z*sp,q.y*sp+q.z*cp);
+float k=7./(7.-q.z);
+gl_Position=vec4(q.x*k*zm*.56/asp,q.y*k*zm*.56,-q.z*.12,1.);
+float tw=.82+.18*sin(T*3.+s*70.);
+gl_PointSize=px*i.w*k*zm*(glow>.5?5.:1.);
+col=c*tw*(.98+.24*clamp(q.z+.6,0.,1.))*(1.+beat*.5);al=a;}`;
+const FS=`precision mediump float;varying vec3 col;varying float al;uniform float glow;
+void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.||al<.02)discard;
+if(glow>.5)gl_FragColor=vec4(col*(1.-r)*(1.-r)*.045*al,1.);else gl_FragColor=vec4(col*(1.1-.35*r)*al,1.);}`;
+const SAY=[[0,'Bugünün çiçeği, seni düşünerek ekildi.'],[.14,'Güzel şeyler önce sessizce büyür.'],[.3,'Her an biraz daha sana doğru uzanıyor.'],[.52,'Söyleyecekleri henüz kalbinde.'],[.72,'Ve açıyor, yalnızca senin için.']];
+let typed=0,typedFor=null;
+let U={},mode,start=0,g=0,yaw=.3,pit=.52,zm=1,burst=-1e9,idle=true;
+if(!gl)$('q').textContent='Bu cihaz üç boyutlu görüntüyü açamadı.';else{
+const pr=gl.createProgram();for(const[t,s]of[[35633,VS],[35632,FS]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,35713))console.error(gl.getShaderInfoLog(o));gl.attachShader(pr,o)}
+gl.linkProgram(pr);if(!gl.getProgramParameter(pr,35714))$('q').textContent='Görüntü açılamadı.';cv.addEventListener('webglcontextlost',()=>$('q').textContent='Görüntü durdu. Sayfayı yenile.');gl.useProgram(pr);gl.bindBuffer(34962,gl.createBuffer());
+for(const[n,s,o]of[['p',3,0],['b',3,3],['c',3,6],['i',4,9]]){const l=gl.getAttribLocation(pr,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,s,5126,false,52,o*4)}
+for(const n of['g','T','yaw','pit','zm','asp','px','sc','glow','hold','beat','mood'])U[n]=gl.getUniformLocation(pr,n);
+// tohum her gün 10:00'da (07:00 UTC) atılır, ilk gün 31 Aralık 2026
+const EPOCH=Date.UTC(2026,11,31,7),live=()=>(Date.now()-7*36e5)%864e5,today=()=>Math.max(0,Math.floor((Date.now()-EPOCH)/864e5));
+// yalnız 31 Aralık (Türkiye saati): 20:00'ye kadar bekleyiş, 20:00 tohum, 22:00 açış
+const W0=Date.UTC(2026,11,30,21),S0=Date.UTC(2026,11,31,17),S1=Date.UTC(2026,11,31,19),N1=Date.UTC(2027,0,1,7);
+const waiting=()=>{const t=Date.now();return location.hash!='#deneme'&&t>=W0&&t<S0};
+// canlı büyüme oranı; canlı büyüme yoksa null
+const prog=()=>{const t=Date.now(),d=live();if(waiting())return 0;if(t>=S0&&t<S1)return(t-S0)/(S1-S0);if(t>=W0&&t<N1)return null;return d<36e5?d/36e5:null};
+const test=location.hash=='#deneme';
+let day=-1,N=0,shown=Math.floor((Date.now()-EPOCH)/864e5),wasLive=prog()!=null,cur,solid=0;
+function show(d,b){day=d;cur=flowerAt(d);buket=cur.sh!='kokina'&&(b===undefined?d==1:b);$('bq').hidden=cur.sh=='kokina';$('bq').setAttribute('aria-pressed',buket);build(cur,d);N=D.length/13;solid=N-1500;gl.bufferData(34962,new Float32Array(D),35044);
+$('name').textContent=cur.n.toLocaleUpperCase('tr');$('mean').textContent='Anlamı: '+cur.m;$('smell').textContent='Kokusu: '+(cur.s||SH[cur.sh][1])}
+const replay=skip=>{mode='fast';start=performance.now()-(skip?3000:0)};
+function open(d){show(d);if(d==today()&&prog()!=null)mode='live';else replay(false)}
+open(test?0:today());
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function frame(now){requestAnimationFrame(frame);const dpr=Math.min(2,devicePixelRatio||1),w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);
+if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);
+{const n=Math.floor((Date.now()-EPOCH)/864e5),l=prog()!=null;if(n!=shown||l!=wasLive){const done=wasLive&&!l;shown=n;wasLive=l;open(today());if(done)start=performance.now()-1e9}}
+if(mode=='live')g=prog()??1;else {const e=(now-start)/1000;g=still||e<3?1:Math.min(1,.12+.88*(e-3)/18)}
+if(idle&&!still)yaw+=.0022;
+const b=(now-burst)/3200,sc=b>0&&b<1?Math.pow(Math.sin(Math.PI*Math.pow(b,.6)),2):0;
+gl.clearColor(0,0,0,1);gl.clear(16640);
+const set=(n,v)=>gl.uniform1f(U[n],v);
+set('g',g*1.02);set('T',now/1000);set('yaw',yaw);set('pit',pit);set('zm',zm);set('asp',w/h);set('px',h/285);set('sc',sc);
+gl.enable(2929);gl.disable(3042);gl.depthMask(true);set('glow',0);held+=((press&&now-press>350&&moved<8?1:0)-held)*.06;const ny=Date.now()-Date.UTC(2026,11,31,21);if(ny>0&&ny<6e4&&now-burst>3400)burst=now;
+set('hold',held);set('beat',held*Math.pow(Math.max(0,Math.sin(now/170)),6));gl.uniform3f(U.mood,SH[cur.sh][2],SH[cur.sh][3],fall);gl.drawArrays(0,0,N);
+gl.enable(3042);gl.blendFunc(1,1);gl.depthMask(false);set('glow',1);gl.drawArrays(0,0,solid/2|0);gl.depthMask(true);
+let t=SAY.filter(x=>g>=x[0]).pop()[1];if(g>=.99){if(!typed||typedFor!=cur){typed=now;typedFor=cur}t=cur.q.slice(0,Math.max(1,(now-typed)/65|0));if(t.length==cur.q.length)t+=' ♥'}else typed=0;if(!waiting()&&$('q').textContent!=t)$('q').textContent=t;
+const t0=Date.now(),d=live(),wait=waiting(),special=t0>=S0&&t0<S1;
+const left=t0<S0?S0-t0:special?S1-t0:t0<N1?N1+36e5-t0:d<36e5?36e5-d:864e5-d+36e5,s=Math.ceil(left/1000),f=n=>String(Math.floor(n)).padStart(2,'0');
+// bekleyişte sürpriz gizli kalır
+for(const id of['re','hs','gk','name'])$(id).hidden=wait;if(wait){$('story').hidden=true;$('bq').hidden=true;$('q').textContent='Bu akşam 20.00\'de senin için bir tohum ekilecek.'}
+$('t').textContent=(wait?'Tohuma ':special||(t0>=N1&&d<36e5)?'Açmasına ':'Yeni çiçeğe ')+f(s/3600)+':'+f(s/60%60)+':'+f(s%60);
+}
+$('re').onclick=()=>replay(true);
+$('bq').onclick=()=>{show(day,!buket);replay(false)};
+$('hs').onclick=()=>$('story').hidden=!$('story').hidden;
+function sky(){const el=$('sky');el.textContent='';const n=test?150:today()+1;
+const p=document.createElement('p');p.textContent=n==1?'İlk yıldız. Her gün bir tane daha eklenecek.':'Bir yıldıza dokun, o günün çiçeği açsın.';el.appendChild(p);
+for(let i=Math.max(0,n-120);i<n;i++){const b=document.createElement('button'),k=i-Math.max(0,n-120),r=Math.sqrt((k+.5)/Math.min(n,120))*(n<8?18:42),a=k*2.39996,f=flowerAt(i);
+b.className='star';b.textContent='✦';b.style.color=pal(f)[1];b.style.left=50+r*Math.cos(a)+'%';b.style.top=52+r*Math.sin(a)+'%';b.setAttribute('aria-label',(i+1)+'. gün, '+f.n);b.title=b.getAttribute('aria-label');
+b.onclick=()=>{el.hidden=true;$('gk').textContent='Gökyüzü bahçesi';open(i)};el.appendChild(b)}}
+$('gk').onclick=()=>{const el=$('sky');el.hidden=!el.hidden;if(!el.hidden)sky();$('gk').textContent=el.hidden?'Gökyüzü bahçesi':'Çiçeğe dön'};
+if(test){$('nx').hidden=false;$('nx').onclick=()=>{show(day+1);replay(false)}}
+let press=0,held=0;
+const P=new Map(),zoom=k=>zm=Math.min(5,Math.max(.7,zm*k));let moved=0;
+cv.onpointerdown=e=>{idle=false;moved=0;press=performance.now();cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY])};
+cv.onpointermove=e=>{const o=P.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];moved+=Math.hypot(n[0]-o[0],n[1]-o[1]);
+if(P.size==1){yaw-=(n[0]-o[0])*.008;pit=Math.min(1.4,Math.max(-.1,pit+(n[1]-o[1])*.006))}
+else{const q=[...P].find(([i])=>i!=e.pointerId)[1],a=Math.hypot(o[0]-q[0],o[1]-q[1]),b=Math.hypot(n[0]-q[0],n[1]-q[1]);if(a>0)zoom(b/a);moved=99}
+P.set(e.pointerId,n)};
+cv.onpointerup=e=>{P.delete(e.pointerId);if(moved<8&&performance.now()-press<350)burst=performance.now();press=0};cv.onpointercancel=e=>{P.delete(e.pointerId);press=0};cv.oncontextmenu=e=>e.preventDefault();
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0012))},{passive:false});
+requestAnimationFrame(frame)}
+</script>
