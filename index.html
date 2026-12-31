@@ -334,7 +334,7 @@ let fall=1;
 const VS=`attribute vec3 p,b,c;attribute vec4 i;uniform float g,T,yaw,pit,zm,asp,px,sc,hold,beat;uniform vec3 mood;uniform mediump float glow;varying vec3 col;varying float al;
 void main(){float open=smoothstep(.7,.98,g),s=i.y;vec3 q=p;
 if(i.z>.5&&i.z<2.5){float o=clamp(open*1.25-.25*s*.3,0.,1.);q=mix(b,p,o);if(i.z<1.5)q*=mix(.25,1.,smoothstep(.5,.72,g));}
-float a=smoothstep(i.x,i.x+.09,g);
+float a=smoothstep(i.x,i.x+.09,g);if(i.z>2.5)a=1.;
 vec3 d=vec3(sin(s*91.),cos(s*57.),sin(s*33.+1.));
 float w=(1.-a)*(1.-a);q+=d*w*1.1+vec3(sin(s*20.+T*2.),.0,cos(s*20.+T*2.))*w*.8;
 q+=d*sc*(.4+s*1.4)+vec3(-q.z,0.,q.x)*sc*1.2;
